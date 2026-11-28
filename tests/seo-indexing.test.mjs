@@ -139,6 +139,26 @@ try {
       }
     });
   }
+  await test("Marketing OS disclosures are readable but excluded from search and editorial navigation",async()=>{
+    for(const path of ['/marketing-os','/marketing-os/privacy']){
+      const response=await fetch(origin+path);
+      assert.equal(response.status,200,path);
+      assert.match(response.headers.get('x-robots-tag')??'',/noindex/);
+      const html=await response.text();
+      assert.match(html,/<meta name="robots" content="[^"]*noindex/);
+      assert.match(html,/<meta name="googlebot" content="[^"]*noindex/);
+      assert.ok(html.includes('href="https://nofidiary.com'+path+'"'));
+      assert.ok(html.includes('href="/marketing-os/privacy"'));
+      assert.ok(html.includes('NoFi Marketing OS'));
+      if(path.endsWith('privacy'))assert.ok(html.includes('webmasters.readonly')&&html.includes('yt-analytics.readonly'));
+    }
+    const sitemap=await(await fetch(origin+'/sitemap.xml')).text();
+    assert.ok(!sitemap.includes('/marketing-os'));
+    const homepage=await(await fetch(origin+'/')).text();
+    assert.ok(!homepage.includes('href="/marketing-os'));
+    const robots=await(await fetch(origin+'/robots.txt')).text();
+    if(mode==='public')assert.ok(!robots.includes('Disallow: /marketing-os'),'allow crawlers to read the noindex directive');
+  });
   console.log(`PASS SEO INDEXING ${mode}: ${expectedUrls.length} sitemap URLs, release gates, robots and canonical routes`);
 } finally {
   server.kill();
